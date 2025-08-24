@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospital Codes Quiz — Emotional Thai Voice (v9)</title>
+<style>
+  :root{--bg:#0b0f14;--card:#141a21;--ink:#e8f0ff;--muted:#9bb0c5;--accent:#22d3ee;--right:#22c55e;--wrong:#ef4444;}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 800px at 70% -10%,#192230,transparent),var(--bg);
+       font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);overflow:hidden}
+  .wrap{max-width:880px;margin:24px auto;padding:16px}
+  .card{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+        border:1px solid #1f2937;border-radius:18px;padding:24px 20px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
+  h1{text-align:center;font-size:clamp(22px,3vw,28px);margin:0 0 8px}
+  .page-num{position:absolute;top:10px;right:14px;color:#9bb0c5;font-size:12px;background:#0f1720;
+            border:1px solid #1f2937;padding:4px 8px;border-radius:999px}
+  .progress{height:8px;background:#0f1720;border-radius:999px;overflow:hidden;margin:14px 0 8px}
+  .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),#34d399);transition:width .35s ease}
+  .q{font-size:clamp(20px,2.6vw,26px);margin:12px 0 16px;line-height:1.5;text-align:center}
+  .grid{display:grid;gap:10px}
+  .opt{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid #1f2937;
+       border-radius:14px;padding:12px 14px;cursor:pointer;transition:.15s transform,.2s border-color}
+  .opt:active{transform:scale(.99)}
+  .opt.right{border-color:var(--right);background:linear-gradient(180deg,#0d1b14,#0a1210)}
+  .opt.wrong{border-color:var(--wrong);background:linear-gradient(180deg,#1b0d0d,#120a0a)}
+  .opt .dot{flex:0 0 26px;height:26px;border-radius:50%;border:2px solid #314256;margin-top:2px}
+  .opt.right .dot{border-color:var(--right);background:rgba(34,197,94,.2)}
+  .opt.wrong .dot{border-color:var(--wrong);background:rgba(239,68,68,.2)}
+  .actions{display:flex;gap:10px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
+  button{appearance:none;border:1px solid #1f2937;background:#0f1720;color:var(--ink);
+         padding:10px 14px;border-radius:12px;cursor:pointer}
+  button.primary{background:linear-gradient(90deg,#0891b2,#0ea5e9);border-color:#0ea5e9}
+  button.primary:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:transparent}
+  .score{font-size:24px;margin:6px 0 2px;text-align:center}
+  .voice-btn{margin:10px auto;display:block;padding:6px 12px;font-size:14px;cursor:pointer}
+  /* Explosion FX */
+  .explosion{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:10}
+  .flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 60%, rgba(255,250,200,0.95),
+          rgba(255,120,80,0.7), rgba(0,0,0,0));animation:flashOut .7s ease-out forwards}
+  @keyframes flashOut{0%{opacity:0}10%{opacity:1}100%{opacity:0}}
+  .particle{position:absolute;width:14px;height:14px;background:conic-gradient(from 0deg,#ffdd55,#ff8844,#ff5544,#ffdd55);
+            border-radius:50%;opacity:.9;animation:explode 1.3s ease-out forwards}
+  @keyframes explode{0%{transform:translate(0,0) scale(1);opacity:1}
+                     100%{transform:translate(var(--x),var(--y)) scale(.6);opacity:0}}
+  /* Money rain */
+  .money{position:fixed;top:-50px;font-size:32px;animation:fall linear forwards;z-index:20;pointer-events:none}
+  @keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="card">
+    <div id="pageNum" class="page-num">1</div>
+    <h1>Hospital Codes Quiz</h1>
+    <div class="progress"><div class="bar" id="bar"></div></div>
+    <div id="quiz"></div>
+    <div class="actions">
+      <button id="prevBtn" class="ghost">ย้อนกลับ</button>
+      <button id="restartBtn" class="ghost">เริ่มใหม่</button>
+      <button id="nextBtn" class="primary" disabled>ข้อต่อไป ▶</button>
+    </div>
+    <div id="result" style="display:none;margin-top:10px"></div>
+  </div>
+</div>
+
+<script>
+// Codes and decoys (same as before)
+const codes=[
+  {label:"Code 0",truth:"เหตุการณ์ลักพาตัวเด็ก/ทารก"},
+  {label:"Code 1",truth:"สารเคมีอันตราย แก๊สทางการแพทย์รั่วไหล"},
+  {label:"Code 2",truth:"ภัยธรรมชาติ อุทกภัย แผ่นดินไหว โรคระบาด"},
+  {label:"Code 2A",truth:"เคลื่อนย้ายผู้ป่วยโรคระบาด"},
+  {label:"Code 3",truth:"อุบัติเหตุกลุ่ม S=6-9 คน, L=10 คนขึ้นไป"},
+  {label:"Code 4",truth:"เหตุการณ์คุกคามหรือรุนแรง"},
+  {label:"Code 5",truth:"เหตุเกิดเพลิงไหม้"},
+  {label:"Code 6",truth:"เหตุการณ์อาชญากรรม/วัตถุระเบิด"},
+  {label:"Code 7",truth:"ระบบคอมพิวเตอร์ขัดข้อง"},
+  {label:"Code 8",truth:"การช่วยชีวิตผู้ป่วยฟื้นคืนชีพ เด็ก/NB"},
+  {label:"Code 8C",truth:"การช่วยชีวิตผู้ป่วยฟื้นคืนชีพ ผู้ป่วยโรคระบาด Covid-19"},
+  {label:"Code 9",truth:"ผู้บาดเจ็บตกจากที่สูง"},
+  {label:"Stroke Fast Track",truth:"ผู้ป่วยเส้นเลือดสมองตีบเฉียบพลัน"},
+  {label:"Code L",truth:"ลิฟต์ติด"}
+];
+
+const decoys={
+  "Code 0":["เหตุการณ์หมาหายจากตลาด","เหตุการณ์แมวติดหลังคา","เหตุการณ์ลุงลืมจ่ายกับข้าว"],
+  "Code 1":["แก๊สหมูกระทะรั่ว","ควันธูปอบอวล","หม้อหุงข้าวไฟช็อต"],
+  "Code 2":["พายุงานวัดล่ม","หม้อแกงหกเลอะ","คอนเสิร์ตกลางแจ้งฝนตก"],
+  "Code 2A":["เคลื่อนย้ายหม้อชาบู","เคลื่อนย้ายกองโต๊ะเก้าอี้","เคลื่อนย้ายทีมเชียร์ลีดเดอร์"],
+  "Code 3":["อุบัติเหตุวงเหล้าล้มโต๊ะ","อุบัติเหตุรถไอติมคว่ำ","อุบัติเหตุหม้อสุกี้ล้น"],
+  "Code 4":["เหตุการณ์แฟนคลับตีกัน","เหตุการณ์แย่งที่จอดรถ","เหตุการณ์ป้าตีกันในตลาด"],
+  "Code 5":["ไฟลุกจากเตาปิ้งไก่","หมูกระทะไหม้บ้าน","สายชาร์จจีนแดงระเบิด"],
+  "Code 6":["พลุแตกกลางงานบวช","ป๊อปคอร์นไฟลุก","งานบั้งไฟพลาด"],
+  "Code 7":["เกมล่มตอนตีบอส","มือถือค้างตอนสั่งของ","ทีวีรีโมทไม่ทำงาน"],
+  "Code 8":["ช่วยชีวิตปลาทองตกจากโถ","ช่วยชีวิตมือถือจมน้ำ","ช่วยชีวิตไฟล์หายจากคอม"],
+  "Code 8C":["ช่วยชีวิตไวรัสคอม","ช่วยชีวิตเกมเซฟหาย","ช่วยชีวิตมะม่วงตกจากต้น"],
+  "Code 9":["ตกเก้าอี้พลาสติก","ตกบันไดบ้าน","ตกเวทีหมอลำ"],
+  "Stroke Fast Track":["รีบส่งกาแฟเข้าปาก","รีบส่งแกงเขียวหวาน","รีบส่งน้ำแข็งใส"],
+  "Code L":["ติดในห้องน้ำ","ติดในร้านเกม","ติดในรถตุ๊กตุ๊ก"]
+};
+
+// Lines
+const correctLines=["เยี่ยมจริงๆ","ไม่ธรรมดาจริงๆ","ขอแสดงความยินดีค่ะ","เดือนนี้มีโบนัสให้คุณ","ว้าวๆๆๆๆ",
+"นี่สิของจริง","พนักงานดีเด่น","เอานิ้วโป้งไปเลย","รปภ ifs ที่เยี่ยมมาก","สุดยอด รปภ","ทำได้เยี่ยมมาก"];
+const wrongLines=["คุณถูกหักเงิน 50 บาท","คุณได้โบนัส 0 บาท","เดือนนี้งดเบี้ยขยัน","คุณได้ซองขาว 1 ซอง","นี่คุณคิดแล้วหรอ",
+"น่าผิดหวัง","อะไรเนี่ย","คุณไม่ใช่รปภ ifs","แน่ใจนะ","ขออนุญาตกุมขมับ","บางทีคุณอาจจะนอนน้อย",
+"คุณโดนทำโทษวิดพื้น 10 ครั้ง","ตายตายตายตาย"];
+
+const usage={correct:Array(correctLines.length).fill(0),wrong:Array(wrongLines.length).fill(0)};
+function pickBalanced(lines,key){const counts=usage[key];const min=Math.min(...counts);
+  const cand=[];for(let i=0;i<counts.length;i++){if(counts[i]===min)cand.push(i);}const idx=cand[Math.floor(Math.random()*cand.length)];
+  counts[idx]++;return lines[idx];}
+
+// TTS
+function speakThai(text,isHappy=true){
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';
+  if(isHappy){u.rate=1.15;u.pitch=1.4;}else{u.rate=1.0;u.pitch=1.9;}
+  speechSynthesis.speak(u);
+}
+
+// Explosion FX
+function spawnExplosion(){
+  const card=document.getElementById('card');const ex=document.createElement('div');ex.className='explosion';
+  const flash=document.createElement('div');flash.className='flash';ex.appendChild(flash);
+  for(let i=0;i<100;i++){const p=document.createElement('div');p.className='particle';
+    const angle=Math.random()*2*Math.PI;const dist=250+Math.random()*250;
+    p.style.setProperty('--x',Math.cos(angle)*dist+'px');p.style.setProperty('--y',Math.sin(angle)*dist+'px');
+    p.style.left=(card.clientWidth/2)+'px';p.style.top=(card.clientHeight/2)+'px';ex.appendChild(p);}
+  card.appendChild(ex);setTimeout(()=>ex.remove(),1500);
+  playExplosionSound();
+}
+// Explosion sound
+function playExplosionSound(){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const o=ctx.createOscillator();const g=ctx.createGain();
+  o.type="sawtooth";o.frequency.setValueAtTime(120,ctx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(40,ctx.currentTime+0.5);
+  g.gain.setValueAtTime(1,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.6);
+  o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.6);
+}
+
+// Money rain
+function spawnMoney(){for(let i=0;i<25;i++){const m=document.createElement('div');m.className='money';m.textContent='💵';
+  m.style.left=Math.random()*100+'vw';m.style.fontSize=(28+Math.random()*18)+'px';
+  m.style.animationDuration=(2+Math.random()*2)+'s';document.body.appendChild(m);
+  setTimeout(()=>m.remove(),4500);}}
+
+// Build quiz 55 questions
+const TOTAL=55;const bank=[];
+for(let i=0;i<TOTAL;i++){const code=codes[i%codes.length];
+  const wrongs=decoys[code.label];const pickWrongs=wrongs.slice().sort(()=>0.5-Math.random()).slice(0,3);
+  const opts=[{text:code.truth,correct:true},...pickWrongs.map(t=>({text:t,correct:false}))].sort(()=>0.5-Math.random());
+  bank.push({page:i+1,label:code.label,truth:code.truth,options:opts,picked:null});}
+
+let idx=0,score=0,finished=false;
+const els={quiz:document.getElementById('quiz'),bar:document.getElementById('bar'),pageNum:document.getElementById('pageNum'),
+           result:document.getElementById('result'),prevBtn:document.getElementById('prevBtn'),nextBtn:document.getElementById('nextBtn'),
+           restartBtn:document.getElementById('restartBtn')};
+
+function render(){const q=bank[idx];els.pageNum.textContent=q.page;
+  els.quiz.innerHTML=`<div class="q">${q.label}</div>
+    <button class="voice-btn" onclick="speakThai('${q.label} ${q.truth}', true)">🔊 ฟังเสียง</button>
+    <div class="grid">${q.options.map((o,i)=>`
+      <div class="opt ${q.picked!=null?(o.correct?'right':(q.picked===i?'wrong':'')):''}" data-i="${i}">
+        <div class="dot"></div><div>${o.text}</div></div>`).join('')}</div>`;
+  [...els.quiz.querySelectorAll('.opt')].forEach(el=>{el.addEventListener('click',()=>{if(q.picked!=null)return;
+    const i=Number(el.dataset.i);q.picked=i;if(q.options[i].correct){score++;const line=pickBalanced(correctLines,'correct');
+      speakThai(line,true);spawnMoney();}else{const line=pickBalanced(wrongLines,'wrong');speakThai(line,false);spawnExplosion();}
+    render();});});
+  els.bar.style.width=`${(idx/TOTAL)*100}%`;els.prevBtn.disabled=idx===0;els.nextBtn.disabled=q.picked==null;
+  els.result.style.display=finished?'block':'none';}
+
+function next(){if(idx<TOTAL-1){idx++;render();}else{finished=true;els.bar.style.width='100%';
+  els.result.innerHTML=`<div class="score">จบเกม! คะแนน ${score}/${TOTAL}</div>`;render();}}
+function prev(){if(idx>0){idx--;render();}}
+function restart(){usage.correct.fill(0);usage.wrong.fill(0);
+  for(let i=0;i<bank.length;i++){const code=codes[i%codes.length];const wrongs=decoys[code.label];
+    const pickWrongs=wrongs.slice().sort(()=>0.5-Math.random()).slice(0,3);
+    bank[i].options=[{text:code.truth,correct:true},...pickWrongs.map(t=>({text:t,correct:false}))].sort(()=>0.5-Math.random());
+    bank[i].picked=null;}idx=0;score=0;finished=false;render();}
+
+els.prevBtn.addEventListener('click',prev);els.nextBtn.addEventListener('click',next);els.restartBtn.addEventListener('click',restart);
+render();
+</script>
+</body>
+</html>
